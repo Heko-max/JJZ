@@ -1960,6 +1960,107 @@ function Library.new()
 		end))
 	end
 
+	do -- Rework stage 1: top tabs, hero panel, large Home cards (layout only)
+		local DARK, LINE = Color3.fromRGB(28, 22, 25), Color3.fromRGB(74, 38, 46)
+		local function set(inst, props)
+			if inst then
+				for k, v in pairs(props) do inst[k] = v end
+			end
+		end
+		local function at(inst, ax, ay, x, y, w, h)
+			set(inst, { AnchorPoint = Vector2.new(ax, ay), Position = UDim2.fromScale(x, y),
+				Size = UDim2.fromScale(w, h) })
+		end
+
+		local function styleCard(card)
+			if not card or card:GetAttribute("Reworked") then return end
+			card:SetAttribute("Reworked", true)
+			at(card:FindFirstChild("IconSlot"), 0.5, 0, 0.5, 0.08, 0.5, 0.42)
+			local title, desc = card:FindFirstChild("Title"), card:FindFirstChild("Desc")
+			at(title, 0.5, 0.5, 0.5, 0.62, 0.9, 0.17)
+			at(desc, 0.5, 0.5, 0.5, 0.84, 0.88, 0.22)
+			set(title, { TextXAlignment = Enum.TextXAlignment.Center })
+			set(desc, { TextXAlignment = Enum.TextXAlignment.Center })
+			local lift = new("UIScale", { Parent = card })
+			local hit = card:FindFirstChild("Hit")
+			if hit then
+				local function to(v)
+					TweenService:Create(lift, TweenInfo.new(0.18, Enum.EasingStyle.Back), { Scale = v }):Play()
+				end
+				hit.MouseEnter:Connect(function() to(1.04) end)
+				hit.MouseLeave:Connect(function() to(1) end)
+			end
+		end
+
+		local function styleTabs(me)
+			local arrows = me.LeftGroup and me.LeftGroup:FindFirstChild("Arrows")
+			set(arrows, { Visible = false })
+			set(me.LeftGroup, { Size = UDim2.new(0.35, 0, 1, 0) })
+			local nav = me.Header and me.Header:FindFirstChild("Nav")
+			set(nav, { Size = UDim2.new(0.56, 0, 0, 46) })
+			set(nav and nav:FindFirstChildOfClass("UIListLayout"), { Padding = UDim.new(0, 10) })
+			for _, btn in pairs(me.NavButtons or {}) do
+				if not btn:FindFirstChild("Under") then
+					set(btn, { Size = UDim2.fromOffset(0, 42), BackgroundTransparency = 0, BackgroundColor3 = DARK })
+					new("UICorner", { CornerRadius = UDim.new(0, 10), Parent = btn })
+					new("UIPadding", { PaddingLeft = UDim.new(0, 22), PaddingRight = UDim.new(0, 22), Parent = btn })
+					new("Frame", { Name = "Under", AnchorPoint = Vector2.new(0.5, 1),
+						Position = UDim2.new(0.5, 0, 1, -2), Size = UDim2.new(0, 0, 0, 3),
+						BackgroundColor3 = THEME.ControlAccent, BorderSizePixel = 0, Parent = btn })
+				end
+			end
+		end
+
+		local function styleHome(me)
+			local hero = me.Hero
+			if not hero then return end
+			local page = hero.Parent
+			at(hero, 0.5, 0.5, 0.5, 0.5, 1, 1)
+			if not hero:FindFirstChild("HeroPanel") then
+				new("Frame", { Name = "HeroPanel", Position = UDim2.fromScale(0.01, 0.02),
+					Size = UDim2.fromScale(0.98, 0.55), BackgroundColor3 = DARK,
+					BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 0, Parent = hero },
+					{ new("UICorner", { CornerRadius = UDim.new(0, 16) }),
+					new("UIStroke", { Color = LINE }) })
+			end
+			at(hero:FindFirstChild("Welcome"), 0, 0, 0.04, 0.07, 0.46, 0.15)
+			at(hero:FindFirstChild("Subtitle"), 0, 0, 0.04, 0.24, 0.46, 0.2)
+			at(me.Socials, 0, 0, 0.04, 0.46, 0.46, 0.09)
+			at(me.Banner, 0, 0, 0.53, 0.04, 0.44, 0.51)
+			local row = me.CardRow
+			if row then
+				row.Parent = page
+				at(row, 0.5, 1, 0.5, 0.99, 0.98, 0.39)
+				set(row:FindFirstChildOfClass("UIListLayout"), { Padding = UDim.new(0.0125, 0),
+					HorizontalAlignment = Enum.HorizontalAlignment.Center })
+			end
+		end
+
+		self._applyLayout = function(me, ...)
+			Library._applyLayout(me, ...)
+			styleTabs(me)
+			styleHome(me)
+		end
+		self._resizeHomeTabs = function(me)
+			for i, tab in ipairs(me.HomeTabs) do
+				tab.Frame.LayoutOrder = i
+				tab.Frame.Size = UDim2.fromScale(0.325, 1)
+				styleCard(tab.Frame)
+			end
+		end
+		local previous = self.SelectPage
+		self.SelectPage = function(me, name, back)
+			previous(me, name, back)
+			for label, btn in pairs(me.NavButtons or {}) do
+				local under = btn:FindFirstChild("Under")
+				if under then
+					TweenService:Create(under, TweenInfo.new(0.25, Enum.EasingStyle.Quint),
+						{ Size = UDim2.new(label == name and 1 or 0, 0, 0, 3) }):Play()
+				end
+			end
+		end
+	end
+
 	self:_buildHeader()
 	self:_buildHomePage()
 	self:_buildTabsPage()
