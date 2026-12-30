@@ -1890,6 +1890,76 @@ function Library.new()
 		end
 	end
 
+	do -- Effects: driving car on page change, click rings (visual only)
+		local CAR_IMAGE = "" -- optional: "rbxassetid://YOUR_ID" of a side-view car facing left
+		local CAR_EMOJI = utf8.char(0x1F3CE, 0xFE0F)
+		local SMOKE = utf8.char(0x1F4A8)
+		local function play(obj, time, goal, style, dir)
+			local t = TweenService:Create(obj, TweenInfo.new(time, style or Enum.EasingStyle.Quad,
+				dir or Enum.EasingDirection.Out), goal)
+			t:Play()
+			return t
+		end
+		local function layer(parent, z)
+			return new("Frame", { Name = "FX", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+				ZIndex = z, Parent = parent })
+		end
+		local road = layer(self.Main, 1000)
+		local over = layer(self.Gui, 2000)
+
+		local driving = false
+		local function drive()
+			if driving then return end
+			driving = true
+			local car = new("Frame", { Size = UDim2.fromOffset(150, 80), BackgroundTransparency = 1,
+				AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(1, 0, 1, -6), Parent = road })
+			if CAR_IMAGE ~= "" then
+				new("ImageLabel", { Size = UDim2.fromOffset(110, 70), BackgroundTransparency = 1,
+					Image = CAR_IMAGE, ScaleType = Enum.ScaleType.Fit, Parent = car })
+			else
+				new("TextLabel", { Size = UDim2.fromOffset(110, 70), BackgroundTransparency = 1,
+					Text = CAR_EMOJI, TextSize = 64, Parent = car })
+			end
+			local smoke = new("TextLabel", { Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(105, 30),
+				BackgroundTransparency = 1, Text = SMOKE, TextSize = 30, Parent = car })
+			play(smoke, 0.8, { TextTransparency = 1, Position = UDim2.fromOffset(130, 24) })
+			local run = play(car, 0.9, { Position = UDim2.new(0, -160, 1, -6) },
+				Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+			run.Completed:Once(function()
+				car:Destroy()
+				driving = false
+			end)
+		end
+
+		self.SelectPage = function(me, name, back)
+			local old = me._fxPage
+			me._fxPage = name
+			Library.SelectPage(me, name, back)
+			if old and old ~= name and me.Shown then drive() end
+		end
+
+		local rings = 0
+		local function ring(button)
+			if rings >= 4 then return end
+			rings = rings + 1
+			local centre = button.AbsolutePosition + button.AbsoluteSize / 2 - over.AbsolutePosition
+			local dot = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(centre.X, centre.Y), Size = UDim2.fromOffset(8, 8), Parent = over },
+				{ new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+			local line = new("UIStroke", { Thickness = 3, Color = THEME.ControlAccent, Parent = dot })
+			play(line, 0.45, { Transparency = 1, Thickness = 1 })
+			play(dot, 0.45, { Size = UDim2.fromOffset(70, 70) }).Completed:Once(function()
+				dot:Destroy()
+				rings = rings - 1
+			end)
+		end
+		PERF.keep(self.Gui.DescendantAdded:Connect(function(item)
+			if item:IsA("GuiButton") then
+				item.Activated:Connect(function() ring(item) end)
+			end
+		end))
+	end
+
 	self:_buildHeader()
 	self:_buildHomePage()
 	self:_buildTabsPage()
